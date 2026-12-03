@@ -1,19 +1,24 @@
-
-# -*- coding: utf-8 -*-
-# desafio6.py — Desafios da busca A*.
-# Rode com: python desafio6.py
-
-# ----- PASSO 1: importar os dados ----
 from mapa import mapa_romenia, heuristica_bucareste
 
 
-# ----- PASSO 2: função de apoio para imprimir a fronteira ----
 def resumo_fronteira(fronteira):
     """Mostra as cidades da fronteira e seus valores de f."""
-    return ', '.join(f'{cidade}({f})' for f, g, cidade, caminho in fronteira)
+    return ', '.join(f'{cidade}({f})' for f, _, cidade, _ in fronteira)
 
 
-# ----- PASSO 3: função da busca A* com contador de iterações ----
+def detalhar_trechos(caminho, grafo):
+    """Retorna os trechos (origem, destino, distancia) percorridos no caminho."""
+    trechos = []
+    for i in range(len(caminho) - 1):
+        origem = caminho[i]
+        destino = caminho[i + 1]
+        for vizinho, distancia in grafo.get(origem, []):
+            if vizinho == destino:
+                trechos.append((origem, destino, distancia))
+                break
+    return trechos
+
+
 def busca_a_estrela(inicio, objetivo, grafo, heuristica, mostrar=True):
     """
     Devolve caminho, custo e quantidade de iterações.
@@ -21,145 +26,142 @@ def busca_a_estrela(inicio, objetivo, grafo, heuristica, mostrar=True):
     Cada nó da fronteira possui:
     (f, g, cidade, caminho)
     """
-
-    # Cria a fronteira inicial com a cidade de origem.
     fronteira = [(heuristica[inicio], 0, inicio, [inicio])]
-
-    # Guarda as cidades que já foram exploradas.
     explorados = set()
-
-    # Contador de quantas vezes o while executou.
     iteracao = 0
 
     if mostrar:
-        print(f'--- Busca A* de {inicio} para {objetivo} ---')
+        print(f"\n  Iniciando busca A*: {inicio} -> {objetivo}")
+        print("-" * 72)
 
-    # Continua enquanto existirem nós na fronteira.
     while fronteira:
-
-        # Conta mais uma iteração do laço.
         iteracao = iteracao + 1
-
-        # Ordena a fronteira pelo menor valor de f.
         fronteira.sort(key=lambda no: no[0])
-
-        # Retira o nó com menor f.
         f_atual, g_atual, cidade_atual, caminho = fronteira.pop(0)
 
         if mostrar:
-            print(f'{iteracao}. Expandindo: {cidade_atual} | '
-                  f'g(n)={g_atual}, h(n)={heuristica[cidade_atual]} '
-                  f'-> f(n)={f_atual}')
+            h_atual = heuristica[cidade_atual]
+            print(f"  [Iteração {iteracao:>2}] Expandindo: {cidade_atual:<15} | "
+                  f"f={f_atual:>3} (g={g_atual:>3} + h={h_atual:>3})")
 
-        # Verifica se chegou ao objetivo.
         if cidade_atual == objetivo:
+            if mostrar:
+                print("-" * 72)
+                print(f"  Objetivo '{objetivo}' alcançado na iteração {iteracao}!")
             return caminho, g_atual, iteracao
 
-        # Se a cidade já foi explorada, pula para a próxima.
         if cidade_atual in explorados:
             continue
 
         explorados.add(cidade_atual)
 
-        # Gera os vizinhos da cidade atual.
         for vizinho, custo_estrada in grafo.get(cidade_atual, []):
             if vizinho not in explorados:
-
-                # Calcula o novo custo percorrido.
                 novo_g = g_atual + custo_estrada
-
-                # Calcula o novo custo estimado.
                 novo_f = novo_g + heuristica[vizinho]
-
-                # Adiciona o novo nó na fronteira.
                 fronteira.append(
                     (novo_f, novo_g, vizinho, caminho + [vizinho])
                 )
 
         if mostrar:
             fronteira.sort(key=lambda no: no[0])
-            print('   fronteira:', resumo_fronteira(fronteira))
+            fila_txt = resumo_fronteira(fronteira) if fronteira else "[vazia]"
+            print(f"                  Fronteira ({len(fronteira)}): {fila_txt}")
 
-    # Caso não encontre um caminho.
     return None, float('inf'), iteracao
 
 
-# ----- PASSO 4: criar uma heurística com valor zero ----
+def exibir_resultado_busca(titulo, caminho, custo, iteracoes, grafo, heuristica):
+    """Exibe de forma organizada o resultado de uma execução da busca A*."""
+    print(f"\n  [{titulo}]")
+    if caminho:
+        print(f"    Caminho      : {' -> '.join(caminho)}")
+        print(f"    Custo total  : {custo} km ({len(caminho) - 1} trechos)")
+        print(f"    Heurística h0: {heuristica[caminho[0]]} km")
+        print(f"    Iterações    : {iteracoes}")
+        print("    Etapas       :")
+        acumulado = 0
+        for idx, (cid_a, cid_b, dist) in enumerate(detalhar_trechos(caminho, grafo), start=1):
+            acumulado += dist
+            print(f"      {idx}. {cid_a:<15} -> {cid_b:<15} | +{dist:>3} km (Total: {acumulado:>3} km)")
+    else:
+        print(f"    Não foi possível encontrar um caminho (iterações: {iteracoes}).")
 
-# ALTERAÇÃO: todos os valores de h(n) passam a ser zero.
-# Assim, a busca deixa de usar a estimativa até Bucareste
-# e passa a escolher os nós apenas pelo custo já percorrido (g).
+
 h_zero = {c: 0 for c in mapa_romenia}
 
 
-# ----- PASSO 5: comparar A* normal com heurística zero ----
+if __name__ == "__main__":
+    print("=" * 72)
+    print(" DESAFIO 1: A* COM HEURÍSTICA ORIGINAL VS. HEURÍSTICA ZERO (DIJKSTRA) ")
+    print("=" * 72)
 
-print('==========================================')
-print('       DESAFIO 1 - HEURISTICA ZERO')
-print('==========================================')
-print()
-
-# Executa a busca usando a heurística original.
-caminho, custo, iteracoes = busca_a_estrela(
-    'Arad', 'Bucharest', mapa_romenia, heuristica_bucareste
-)
-
-print()
-print('--- Resultado com heurística original ---')
-print('Caminho:', ' -> '.join(caminho))
-print('Custo:', custo, 'km')
-print('Iterações:', iteracoes)
-
-# Executa novamente usando a heurística zero.
-caminho_zero, custo_zero, iteracoes_zero = busca_a_estrela(
-    'Arad', 'Bucharest', mapa_romenia, h_zero, mostrar=False
-)
-
-print()
-print('--- Resultado com heurística zero ---')
-print('Caminho:', ' -> '.join(caminho_zero))
-print('Custo:', custo_zero, 'km')
-print('Iterações:', iteracoes_zero)
-
-# Compara os resultados das duas buscas.
-print()
-print('--- Comparação ---')
-print('Custo com heurística original:', custo, 'km')
-print('Custo com heurística zero:', custo_zero, 'km')
-print('Iterações com heurística original:', iteracoes)
-print('Iterações com heurística zero:', iteracoes_zero)
-
-
-# ----- PASSO 6: testar outras cidades como origem ----
-
-print()
-print('==========================================')
-print('       DESAFIO 2 - OUTRAS ORIGENS')
-print('==========================================')
-
-# Lista das cidades que serão utilizadas como origem.
-for origem in ['Lugoj', 'Mehadia', 'Eforie']:
-
-    # Executa a busca de cada cidade até Bucareste.
     caminho, custo, iteracoes = busca_a_estrela(
-        origem, 'Bucharest', mapa_romenia,
-        heuristica_bucareste, mostrar=False
+        'Arad', 'Bucharest', mapa_romenia, heuristica_bucareste
     )
 
-    print()
-    print('Origem:', origem)
+    exibir_resultado_busca(
+        "Resultado com heurística original",
+        caminho, custo, iteracoes, mapa_romenia, heuristica_bucareste
+    )
 
-    if caminho:
-        print('Caminho:', ' -> '.join(caminho))
-        print('Custo:', custo, 'km')
-        print('Iterações:', iteracoes)
-    else:
-        print('Não foi possível encontrar um caminho.')
+    caminho_zero, custo_zero, iteracoes_zero = busca_a_estrela(
+        'Arad', 'Bucharest', mapa_romenia, h_zero, mostrar=False
+    )
 
+    exibir_resultado_busca(
+        "Resultado com heurística zero",
+        caminho_zero, custo_zero, iteracoes_zero, mapa_romenia, h_zero
+    )
 
-# ----- PASSO 7: fim da execução ----
+    trechos_orig = len(caminho) - 1 if caminho else 0
+    trechos_zero = len(caminho_zero) - 1 if caminho_zero else 0
 
-print()
-print('==========================================')
-print('          FIM DOS DESAFIOS')
-print('==========================================')
+    print("\n" + "-" * 72)
+    print(" COMPARATIVO DE DESEMPENHO (ARAD -> BUCHAREST) ")
+    print("-" * 72)
+    print(f"  {'MÉTRICA':<24} | {'HEURÍSTICA ORIGINAL':>20} | {'HEURÍSTICA ZERO':>18}")
+    print("-" * 72)
+    print(f"  {'Custo total (km)':<24} | {custo:>20} | {custo_zero:>18}")
+    print(f"  {'Trechos percorridos':<24} | {trechos_orig:>20} | {trechos_zero:>18}")
+    print(f"  {'Iterações executadas':<24} | {iteracoes:>20} | {iteracoes_zero:>18}")
+    print("-" * 72)
+
+    economia_iter = iteracoes_zero - iteracoes
+    if iteracoes_zero > 0:
+        percentual = (economia_iter / iteracoes_zero) * 100
+        print(f"  Economia com heurística  : {economia_iter} iteração(ões) a menos ({percentual:.1f}% de redução)")
+    if custo == custo_zero:
+        print("  Otimalidade preservada   : ambas encontraram o mesmo custo mínimo.")
+
+    print("\n" + "=" * 72)
+    print(" DESAFIO 2: TESTANDO OUTRAS CIDADES COMO ORIGEM ")
+    print("=" * 72)
+
+    resumo_origens = []
+    for origem in ['Lugoj', 'Mehadia', 'Eforie']:
+        caminho_orig, custo_orig, iter_orig = busca_a_estrela(
+            origem, 'Bucharest', mapa_romenia,
+            heuristica_bucareste, mostrar=False
+        )
+        exibir_resultado_busca(
+            f"Origem: {origem} -> Bucharest",
+            caminho_orig, custo_orig, iter_orig, mapa_romenia, heuristica_bucareste
+        )
+        resumo_origens.append((origem, caminho_orig, custo_orig, iter_orig))
+
+    print("\n" + "-" * 72)
+    print(" QUADRO RESUMO DAS OUTRAS ORIGENS ")
+    print("-" * 72)
+    print(f"  {'ORIGEM':<12} | {'h0 (km)':>8} | {'CUSTO':>8} | {'TRECHOS':>7} | {'ITER.':>6} | {'ROTA'}")
+    print("-" * 72)
+    for origem, cam, cst, it in resumo_origens:
+        h0 = heuristica_bucareste[origem]
+        trechos = len(cam) - 1 if cam else 0
+        rota_txt = " -> ".join(cam) if cam else "Sem rota"
+        cst_txt = f"{cst} km" if cam else "-"
+        print(f"  {origem:<12} | {h0:>8} | {cst_txt:>8} | {trechos:>7} | {it:>6} | {rota_txt}")
+
+    print("\n" + "=" * 72)
+    print("                          FIM DOS DESAFIOS ")
+    print("=" * 72)
